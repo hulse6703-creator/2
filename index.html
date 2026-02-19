@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lockpick Pro</title>
+    <style>
+        :root {
+            --gold: #f1c40f;
+            --success: #2ecc71;
+            --fail: #e74c3c;
+            --bg: #0d0d0d;
+            --panel: #1a1a1a;
+            --diff-easy: #2ecc71;
+            --diff-medium: #f1c40f;
+            --diff-hard: #e67e22;
+            --diff-impossible: #c0392b;
+        }
+
+        body {
+            background: var(--bg);
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            width: 100%;
+        }
+
+        .screen.active { display: flex; }
+
+        h1 { font-size: 3.5rem; color: var(--gold); margin-bottom: 40px; letter-spacing: 8px; font-weight: 900; }
+
+        .btn-list { display: flex; flex-direction: column; gap: 15px; width: 320px; }
+
+        button {
+            padding: 15px 25px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            background: var(--panel);
+            color: white;
+            border: 2px solid #333;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+        button:hover { filter: brightness(1.3); transform: scale(1.02); }
+        
+        .btn-easy { border-color: var(--diff-easy); color: var(--diff-easy); }
+        .btn-medium { border-color: var(--diff-medium); color: var(--diff-medium); }
+        .btn-hard { border-color: var(--diff-hard); color: var(--diff-hard); }
+        .btn-impossible { border-color: var(--diff-impossible); color: var(--diff-impossible); }
+
+        .game-header { position: absolute; top: 30px; display: flex; gap: 40px; align-items: center; }
+        .stat-box { text-align: center; }
+        .stat-box label { display: block; font-size: 0.7rem; color: #888; text-transform: uppercase; margin-bottom: 5px; }
+        .stat-box span { font-size: 2.2rem; font-weight: bold; color: var(--gold); }
+
+        #lock-wrapper {
+            background: #222;
+            padding: 50px;
+            border-radius: 20px;
+            border: 8px solid #333;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.7);
+            border-top: 12px solid var(--diff-easy);
+            margin-top: 60px;
+        }
+
+        #lock-container { display: flex; gap: 6px; justify-content: center; }
+        .pin-slot { width: 20px; height: 120px; background: #000; border-radius: 3px; position: relative; }
+        .pin { width: 100%; height: 38px; background: var(--gold); position: absolute; bottom: 0; border-top: 3px solid #b7950b; transition: bottom 0.15s; cursor: pointer; }
+        .pin.set { bottom: 82px; background: var(--success); }
+
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: #1a1a1a;
+            padding: 40px;
+            border-radius: 20px;
+            border: 2px solid var(--gold);
+            text-align: center;
+            width: 320px;
+        }
+
+        .delete-modal { border-color: var(--fail) !important; box-shadow: 0 0 20px rgba(231, 76, 60, 0.2); }
+        .delete-modal h2 { color: var(--fail); margin-bottom: 5px; }
+        .delete-instruction { color: var(--fail); font-weight: bold; font-size: 0.9rem; margin-bottom: 15px; display: block; }
+        
+        .delete-input {
+            width: 90%;
+            padding: 12px;
+            margin-bottom: 20px;
+            background: #000;
+            border: 2px solid #333;
+            color: white;
+            text-align: center;
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+            border-radius: 5px;
+            outline: none;
+        }
+        .delete-input:focus { border-color: var(--fail); }
+
+        .back-btn { position: absolute; bottom: 30px; background: none; border: none; color: #555; cursor: pointer; text-decoration: underline; font-size: 0.9rem; }
+        #clear-data-trigger { position: fixed; bottom: 10px; right: 10px; font-size: 0.6rem; padding: 5px 10px; opacity: 0.4; border-color: #444; }
+        #clear-data-trigger:hover { opacity: 1; color: var(--fail); border-color: var(--fail); }
+
+        .shake { animation: shake 0.2s; }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+    </style>
+</head>
+<body>
+
+    <div id="screen-mode" class="screen active">
+        <h1>LOCKPICK</h1>
+        <div class="btn-list">
+            <button onclick="selectMode('streak')">ENDLESS STREAK</button>
+            <button onclick="selectMode('time')">TIME ATTACK</button>
+        </div>
+        <p style="margin-top:20px; color:#444;">Total Attempts: <span id="global-attempts">0</span></p>
+    </div>
+
+    <div id="screen-diff" class="screen">
+        <h2 id="mode-title">SELECT DIFFICULTY</h2>
+        <div class="btn-list">
+            <button class="btn-easy" onclick="startGame('easy')">EASY</button>
+            <button class="btn-medium" onclick="startGame('medium')">MEDIUM</button>
+            <button class="btn-hard" onclick="startGame('hard')">HARD</button>
+            <button class="btn-impossible" onclick="startGame('impossible')">IMPOSSIBLE</button>
+        </div>
+        <button class="back-btn" onclick="showScreen('screen-mode')">← Back to Modes</button>
+    </div>
+
+    <div id="screen-game" class="screen">
+        <div class="game-header">
+            <div class="stat-box"><label id="score-label">Score</label><span id="score">0</span></div>
+            <div class="stat-box"><label>Lock Value</label><span id="potential">0</span></div>
+            <div id="timer-box" class="stat-box" style="visibility: hidden;">
+                <label>Time</label><span id="timer">60</span>
+            </div>
+            <div class="stat-box"><label>Record</label><span id="high-score">0</span></div>
+        </div>
+        <div id="lock-wrapper"><div id="lock-container"></div></div>
+        <button class="back-btn" onclick="exitGame()">Quit Game</button>
+    </div>
+
+    <div id="game-over-modal" class="overlay">
+        <div class="modal-content">
+            <h2>TIME UP!</h2>
+            <div style="margin: 20px 0; font-size: 1.2rem; line-height: 1.6;">
+                Score: <span id="modal-score" style="color:var(--gold)">0</span><br>
+                High Score: <span id="modal-high" style="color:var(--success)">0</span>
+            </div>
+            <button onclick="exitGame()" style="width:100%">HOME</button>
+        </div>
+    </div>
+
+    <div id="delete-modal" class="overlay">
+        <div class="modal-content delete-modal">
+            <h2>WIPE ALL DATA?</h2>
+            <span class="delete-instruction">TYPE "DELETE" TO CONFIRM</span>
+            <input type="text" id="delete-confirm-input" class="delete-input" placeholder="CONFIRMATION">
+            <div style="display: flex; gap: 10px;">
+                <button onclick="closeDeleteModal()" style="flex:1">CANCEL</button>
+                <button onclick="verifyDelete()" style="flex:1; background: var(--fail); border-color: #500;">WIPE</button>
+            </div>
+        </div>
+    </div>
+
+    <button id="clear-data-trigger" onclick="openDeleteModal()">REMOVE DATA</button>
+
+    <script>
+        const config = {
+            easy: { pins: 3, color: 'var(--diff-easy)' },
+            medium: { pins: 6, color: 'var(--diff-medium)' },
+            hard: { pins: 9, color: 'var(--diff-hard)' },
+            impossible: { pins: 18, color: 'var(--diff-impossible)' }
+        };
+
+        let currentMode = '', currentDiff = '', score = 0, potential = 0, timeLeft = 60;
+        let timerInterval = null, solution = [], progress = [];
+
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            document.getElementById('global-attempts').innerText = localStorage.getItem('lockpick-total-attempts') || 0;
+        }
+
+        function selectMode(mode) {
+            currentMode = mode;
+            document.getElementById('mode-title').innerText = mode.toUpperCase() + " DIFFICULTY";
+            showScreen('screen-diff');
+        }
+
+        function startGame(diff) {
+            currentDiff = diff;
+            score = 0;
+            let attempts = parseInt(localStorage.getItem('lockpick-total-attempts') || 0);
+            localStorage.setItem('lockpick-total-attempts', attempts + 1);
+            
+            showScreen('screen-game');
+            document.getElementById('lock-wrapper').style.borderTopColor = config[diff].color;
+            document.getElementById('timer-box').style.visibility = (currentMode === 'time' ? 'visible' : 'hidden');
+            document.getElementById('score-label').innerText = (currentMode === 'time' ? "Solved" : "Score");
+            
+            if (currentMode === 'time') startTimer();
+            generateLock();
+        }
+
+        function startTimer() {
+            timeLeft = 60;
+            document.getElementById('timer').innerText = timeLeft;
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timer').innerText = timeLeft;
+                if (timeLeft <= 0) endGame();
+            }, 1000);
+        }
+
+        function generateLock() {
+            const container = document.getElementById('lock-container');
+            container.innerHTML = '';
+            progress = [];
+            potential = config[currentDiff].pins;
+            solution = Array.from({length: config[currentDiff].pins}, (_, i) => i).sort(() => Math.random() - 0.5);
+
+            for (let i = 0; i < config[currentDiff].pins; i++) {
+                const slot = document.createElement('div'); slot.className = 'pin-slot';
+                const pin = document.createElement('div'); pin.className = 'pin';
+                pin.id = `pin-${i}`; pin.onclick = () => checkPin(i);
+                slot.appendChild(pin); container.appendChild(slot);
+            }
+            updateUI();
+        }
+
+        function checkPin(idx) {
+            if (progress.includes(idx)) return;
+            if (idx === solution[progress.length]) {
+                potential++;
+                document.getElementById(`pin-${idx}`).classList.add('set');
+                progress.push(idx);
+                if (progress.length === solution.length) win();
+            } else {
+                potential = Math.max(0, potential - (progress.length + 1));
+                document.getElementById('lock-wrapper').classList.add('shake');
+                setTimeout(() => document.getElementById('lock-wrapper').classList.remove('shake'), 200);
+                resetPins();
+            }
+            updateUI();
+        }
+
+        function resetPins() {
+            progress = [];
+            document.querySelectorAll('.pin').forEach(p => p.classList.remove('set'));
+        }
+
+        function win() {
+            score += (currentMode === 'time' ? 1 : potential);
+            const key = `hs-${currentMode}-${currentDiff}`;
+            if (score > (localStorage.getItem(key) || 0)) localStorage.setItem(key, score);
+            setTimeout(generateLock, 300);
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            const key = `hs-${currentMode}-${currentDiff}`;
+            document.getElementById('modal-score').innerText = score;
+            document.getElementById('modal-high').innerText = localStorage.getItem(key) || 0;
+            document.getElementById('game-over-modal').style.display = 'flex';
+        }
+
+        function exitGame() {
+            clearInterval(timerInterval);
+            document.getElementById('game-over-modal').style.display = 'none';
+            showScreen('screen-mode');
+        }
+
+        function updateUI() {
+            document.getElementById('score').innerText = score;
+            document.getElementById('potential').innerText = currentMode === 'time' ? 'N/A' : potential;
+            const key = `hs-${currentMode}-${currentDiff}`;
+            document.getElementById('high-score').innerText = localStorage.getItem(key) || 0;
+        }
+
+        function openDeleteModal() {
+            document.getElementById('delete-modal').style.display = 'flex';
+            document.getElementById('delete-confirm-input').value = '';
+            document.getElementById('delete-confirm-input').focus();
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('delete-modal').style.display = 'none';
+        }
+
+        function verifyDelete() {
+            if (document.getElementById('delete-confirm-input').value === "DELETE") {
+                localStorage.clear();
+                location.reload();
+            } else {
+                document.querySelector('.delete-modal').classList.add('shake');
+                setTimeout(() => document.querySelector('.delete-modal').classList.remove('shake'), 200);
+            }
+        }
+
+        document.getElementById('global-attempts').innerText = localStorage.getItem('lockpick-total-attempts') || 0;
+    </script>
+</body>
+</html>
